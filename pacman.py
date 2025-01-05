@@ -9,6 +9,9 @@ import pygame.mixer
 import numpy as np
 from game_objects import Dot, Wall, Pacman, Ghost, PowerDot
 
+# 游戏版本
+VERSION = "1.1.0"
+
 # 初始化 Pygame
 pygame.init()
 pygame.mixer.init()
