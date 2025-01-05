@@ -1,9 +1,13 @@
+import os
+os.environ['SDL_AUDIODRIVER'] = 'coreaudio'
+
 import pygame
 import sys
-import math  # 添加 math 模块导入
-import random  # 添加 random 模块导入
+import math
+import random
 import pygame.mixer
 import numpy as np
+from game_objects import Dot, Wall, Pacman, Ghost, PowerDot
 
 # 初始化 Pygame
 pygame.init()
@@ -16,332 +20,61 @@ CELL_SIZE = 40
 
 # 颜色定义
 BLACK = (0, 0, 0)
-YELLOW = (255, 255, 0)
-BLUE = (0, 0, 255)
 WHITE = (255, 255, 255)
-WALL_BLUE = (0, 0, 190)
-GHOST_RED = (255, 0, 0)
 GAME_OVER_BG = (0, 0, 0, 180)  # 半透明黑色背景
-POWER_DOT_COLOR = (255, 50, 50)  # 鲜艳的红色
 
 # 创建游戏窗口
 screen = pygame.display.set_mode((WINDOW_WIDTH, WINDOW_HEIGHT))
 pygame.display.set_caption('Pacman Game')
 
-def create_simple_sounds():
+def load_sounds():
     try:
+        # 使用解压后的音效文件
+        sounds = {
+            'background': pygame.mixer.Sound('sounds/pacman_beginning.wav'),
+            'death': pygame.mixer.Sound('sounds/pacman_death.wav'),
+            'victory': pygame.mixer.Sound('sounds/pacman_intermission.wav'),
+            'eat': pygame.mixer.Sound('sounds/pacman_chomp.wav'),
+            'eat_ghost': pygame.mixer.Sound('sounds/pacman_eatghost.wav'),
+            'eat_fruit': pygame.mixer.Sound('sounds/pacman_eatfruit.wav')
+        }
+        return sounds
+    except Exception as e:
+        print(f"Error loading sound files: {e}")
+        print("Using built-in beep sounds instead")
+        return create_beep_sounds()
+
+def create_beep_sounds():
+    """创建简单的蜂鸣音效作为备用"""
+    try:
+        # 创建基本音效
         sample_rate = 44100
-        duration = 0.5  # 声音持续时间（秒）
+        duration = 0.1
         
-        # 创建时间数组
+        # 背景音乐
         t = np.linspace(0, duration, int(sample_rate * duration), False)
-        
-        # 生成不同的音调
-        # 背景音乐（低音）
-        background = np.sin(2 * np.pi * 220 * t) * 0.3
-        background = np.tile(background, 4)  # 重复4次
+        background = np.sin(2 * np.pi * 440 * t) * 0.1
         background = (background * 32767).astype(np.int16)
-        background_sound = pygame.sndarray.make_sound(background)
         
-        # 死亡音效（下降音调）
-        freq = np.linspace(440, 110, int(sample_rate * duration))
-        death = np.sin(2 * np.pi * freq * t) * 0.5
-        death = (death * 32767).astype(np.int16)
-        death_sound = pygame.sndarray.make_sound(death)
-        
-        # 胜利音效（上升音调）
-        freq = np.linspace(440, 880, int(sample_rate * duration))
-        victory = np.sin(2 * np.pi * freq * t) * 0.5
-        victory = (victory * 32767).astype(np.int16)
-        victory_sound = pygame.sndarray.make_sound(victory)
-        
-        # 吃豆子音效（短促高音）
-        eat = np.sin(2 * np.pi * 880 * t[:1000]) * 0.3
+        # 其他音效
+        eat = np.sin(2 * np.pi * 880 * t) * 0.2
         eat = (eat * 32767).astype(np.int16)
-        eat_sound = pygame.sndarray.make_sound(eat)
+        
+        death = np.sin(2 * np.pi * 220 * t) * 0.3
+        death = (death * 32767).astype(np.int16)
+        
+        victory = np.sin(2 * np.pi * 660 * t) * 0.3
+        victory = (victory * 32767).astype(np.int16)
         
         return {
-            'background': background_sound,
-            'death': death_sound,
-            'victory': victory_sound,
-            'eat': eat_sound
+            'background': pygame.sndarray.make_sound(background),
+            'death': pygame.sndarray.make_sound(death),
+            'victory': pygame.sndarray.make_sound(victory),
+            'eat': pygame.sndarray.make_sound(eat)
         }
-    except:
-        print("Warning: Could not create sounds. Game will run without sound.")
+    except Exception as e:
+        print(f"Could not create beep sounds: {e}")
         return None
-
-# 替换原来的 load_sounds 函数
-def load_sounds():
-    return create_simple_sounds()
-
-class Dot:
-    def __init__(self, x, y):
-        self.x = x
-        self.y = y
-        self.radius = 2  # 减小豆子尺寸
-        self.is_active = True
-
-    def draw(self):
-        if self.is_active:
-            pygame.draw.circle(screen, WHITE, (self.x, self.y), self.radius)
-
-class Wall:
-    def __init__(self, x, y, width, height):
-        self.rect = pygame.Rect(x, y, width, height)
-    
-    def draw(self):
-        pygame.draw.rect(screen, WALL_BLUE, self.rect)
-
-class Pacman:
-    def __init__(self, start_pos):
-        self.x = start_pos[0]
-        self.y = start_pos[1]
-        self.speed = 5  # 稍微提高速度
-        self.radius = 12  # 保持吃豆人大小适中
-        self.direction = 0
-        self.mouth_angle = 30
-        self.mouth_change = 3
-        self.score = 0
-        self.power_mode = False
-        self.power_timer = 0
-        self.power_duration = 300  # 5秒 * 60帧
-
-    def draw(self):
-        # 计算嘴巴的当前角度（转换为弧度）
-        angle_rad = math.radians(self.mouth_angle)
-        
-        if self.direction == 0:  # 向右
-            start_angle = -angle_rad
-            end_angle = angle_rad
-        elif self.direction == 1:  # 向左
-            start_angle = math.pi - angle_rad
-            end_angle = math.pi + angle_rad
-        elif self.direction == 2:  # 向上
-            start_angle = -math.pi/2 - angle_rad
-            end_angle = -math.pi/2 + angle_rad
-        else:  # 向下
-            start_angle = math.pi/2 - angle_rad
-            end_angle = math.pi/2 + angle_rad
-
-        # 创建一个表面来绘制吃豆人
-        pacman_surface = pygame.Surface((self.radius * 2, self.radius * 2), pygame.SRCALPHA)
-        pacman_surface.fill((0, 0, 0, 0))  # 完全透明的背景
-
-        # 绘制黄色圆形
-        pygame.draw.circle(pacman_surface, YELLOW, (self.radius, self.radius), self.radius)
-        
-        # 绘制黑色扇形作为嘴巴
-        pygame.draw.arc(pacman_surface, BLACK, 
-                       (0, 0, self.radius * 2, self.radius * 2),
-                       start_angle, end_angle, 3)
-        pygame.draw.line(pacman_surface, BLACK,
-                        (self.radius, self.radius),
-                        (self.radius + self.radius * math.cos(start_angle),
-                         self.radius + self.radius * math.sin(start_angle)), 3)
-        pygame.draw.line(pacman_surface, BLACK,
-                        (self.radius, self.radius),
-                        (self.radius + self.radius * math.cos(end_angle),
-                         self.radius + self.radius * math.sin(end_angle)), 3)
-        
-        # 将吃豆人绘制到屏幕上
-        screen.blit(pacman_surface, (self.x - self.radius, self.y - self.radius))
-
-    def check_wall_collision(self, walls, new_x, new_y):
-        # 创建吃豆人的矩形边界
-        pacman_rect = pygame.Rect(new_x - self.radius, new_y - self.radius,
-                                self.radius * 2, self.radius * 2)
-        # 检查是否与任何墙壁相撞
-        for wall in walls:
-            if pacman_rect.colliderect(wall.rect):
-                return True
-        return False
-
-    def move(self, walls):
-        keys = pygame.key.get_pressed()
-        moving = False
-        new_x, new_y = self.x, self.y
-        
-        if keys[pygame.K_RIGHT]:
-            new_x = self.x + self.speed
-            self.direction = 0
-            moving = True
-        if keys[pygame.K_LEFT]:
-            new_x = self.x - self.speed
-            self.direction = 1
-            moving = True
-        if keys[pygame.K_UP]:
-            new_y = self.y - self.speed
-            self.direction = 2
-            moving = True
-        if keys[pygame.K_DOWN]:
-            new_y = self.y + self.speed
-            self.direction = 3
-            moving = True
-
-        # 检查墙壁碰撞
-        if not self.check_wall_collision(walls, new_x, new_y):
-            self.x, self.y = new_x, new_y
-
-        # 更新嘴部动画
-        if moving:
-            self.mouth_angle += self.mouth_change
-            if self.mouth_angle >= 45 or self.mouth_angle <= 15:
-                self.mouth_change = -self.mouth_change
-        else:
-            self.mouth_angle = 30
-
-    def check_dot_collision(self, dots):
-        for dot in dots:
-            if dot.is_active:
-                distance = ((self.x - dot.x) ** 2 + (self.y - dot.y) ** 2) ** 0.5
-                if distance < self.radius + dot.radius:
-                    dot.is_active = False
-                    self.score += 10
-                    # 播放吃豆子音效
-                    try:
-                        if sounds:
-                            sounds['eat'].play()
-                    except:
-                        pass
-
-    def update(self):
-        # 更新能量模式状态
-        if self.power_mode:
-            self.power_timer -= 1
-            if self.power_timer <= 0:
-                self.power_mode = False
-
-    def check_power_dot_collision(self, power_dots):
-        for dot in power_dots:
-            if dot.is_active:
-                distance = ((self.x - dot.x) ** 2 + (self.y - dot.y) ** 2) ** 0.5
-                if distance < self.radius + dot.radius:
-                    dot.is_active = False
-                    self.power_mode = True
-                    self.power_timer = self.power_duration
-                    # 播放能量豆音效
-                    try:
-                        if sounds:
-                            sounds['eat'].play()
-                    except:
-                        pass
-
-class Ghost:
-    def __init__(self, x, y):
-        self.x = x
-        self.y = y
-        self.radius = 12
-        self.speed = 0.67  # 将速度从2降低到0.67
-        self.chase_time = 0  # 追逐时间计数器
-        self.random_direction = [0, 0]  # 随机移动方向
-        self.direction_change_timer = 0  # 改变随机方向的计时器
-        self.chase_threshold = 200  # 追逐范围阈值
-        
-    def draw(self):
-        # 绘制鬼的身体（红色圆形）
-        pygame.draw.circle(screen, GHOST_RED, (self.x, self.y), self.radius)
-        # 绘制鬼的眼睛（白色小圆）
-        eye_radius = 3
-        pygame.draw.circle(screen, WHITE, (self.x - 4, self.y - 2), eye_radius)
-        pygame.draw.circle(screen, WHITE, (self.x + 4, self.y - 2), eye_radius)
-        
-    def move_towards_pacman(self, pacman, walls):
-        # 计算到吃豆人的距离
-        dx = pacman.x - self.x
-        dy = pacman.y - self.y
-        distance = math.sqrt(dx * dx + dy * dy)
-        
-        # 决定是追逐还是随机移动
-        if distance < self.chase_threshold:  # 当吃豆人在范围内时追逐
-            self.chase_time = 0  # 重置追逐时间
-            if distance != 0:
-                # 标准化方向向量
-                dx = dx / distance * self.speed
-                dy = dy / distance * self.speed
-        else:
-            self.chase_time += 1
-            if self.chase_time > 60 or self.direction_change_timer <= 0:  # 1秒后或需要改变方向时
-                # 生成新的随机方向
-                angle = random.uniform(0, 2 * math.pi)
-                self.random_direction = [
-                    math.cos(angle) * self.speed,
-                    math.sin(angle) * self.speed
-                ]
-                self.direction_change_timer = random.randint(60, 180)  # 1-3秒后改变方向
-            
-            # 使用随机方向
-            dx, dy = self.random_direction
-            self.direction_change_timer -= 1
-        
-        # 尝试移动
-        new_x = self.x + dx
-        new_y = self.y + dy
-        
-        # 检查碰撞
-        ghost_rect = pygame.Rect(new_x - self.radius, new_y - self.radius,
-                               self.radius * 2, self.radius * 2)
-        can_move = True
-        for wall in walls:
-            if ghost_rect.colliderect(wall.rect):
-                can_move = False
-                # 如果是随机移动时撞墙，立即改变方向
-                if self.chase_time > 60:
-                    self.direction_change_timer = 0
-                break
-        
-        if can_move:
-            self.x = new_x
-            self.y = new_y
-        else:
-            # 如果撞墙且在追逐模式，尝试沿墙滑动
-            if distance < self.chase_threshold:
-                # 尝试水平移动
-                ghost_rect_h = pygame.Rect(self.x + dx - self.radius, self.y - self.radius,
-                                         self.radius * 2, self.radius * 2)
-                can_move_h = True
-                for wall in walls:
-                    if ghost_rect_h.colliderect(wall.rect):
-                        can_move_h = False
-                        break
-                if can_move_h:
-                    self.x += dx
-                
-                # 尝试垂直移动
-                ghost_rect_v = pygame.Rect(self.x - self.radius, self.y + dy - self.radius,
-                                         self.radius * 2, self.radius * 2)
-                can_move_v = True
-                for wall in walls:
-                    if ghost_rect_v.colliderect(wall.rect):
-                        can_move_v = False
-                        break
-                if can_move_v:
-                    self.y += dy
-    
-    def check_collision_with_pacman(self, pacman):
-        distance = math.sqrt((self.x - pacman.x) ** 2 + (self.y - pacman.y) ** 2)
-        return distance < (self.radius + pacman.radius)
-
-class PowerDot:
-    def __init__(self, x, y):
-        self.x = x
-        self.y = y
-        self.radius = 4  # 普通豆子的2倍大小
-        self.is_active = True
-        self.glow_value = 0
-        self.glow_direction = 5  # 光晕效果变化速度
-
-    def draw(self):
-        if self.is_active:
-            # 创建光晕效果
-            self.glow_value += self.glow_direction
-            if self.glow_value >= 255 or self.glow_value <= 0:
-                self.glow_direction = -self.glow_direction
-            
-            # 绘制外圈光晕
-            glow_color = (255, self.glow_value//2, self.glow_value//2)
-            pygame.draw.circle(screen, glow_color, (self.x, self.y), self.radius + 2)
-            # 绘制实心圆
-            pygame.draw.circle(screen, POWER_DOT_COLOR, (self.x, self.y), self.radius)
 
 def create_maze():
     # 减少网格大小以使通道更宽
@@ -382,7 +115,7 @@ def create_maze():
     center_y = MAZE_ROWS // 2
     room_size = 3  # 房间大小为3x3
     
-    # 清空中心区域创��房间
+    # 清空中心区域创建房间
     for y in range(center_y - room_size//2, center_y + room_size//2 + 1):
         for x in range(center_x - room_size//2, center_x + room_size//2 + 1):
             maze[y][x] = 0
@@ -488,8 +221,8 @@ def main():
             pacman.move(walls)
             pacman.update()  # 更新能量模式状态
             ghost.move_towards_pacman(pacman, walls)
-            pacman.check_dot_collision(dots)
-            pacman.check_power_dot_collision(power_dots)
+            pacman.check_dot_collision(dots, sounds)
+            pacman.check_power_dot_collision(power_dots, sounds)
             
             # 检查是否被鬼抓到（只在非能量模式时检查）
             if ghost.check_collision_with_pacman(pacman) and not pacman.power_mode:
@@ -518,13 +251,13 @@ def main():
         # 绘制游戏画面
         screen.fill(BLACK)
         for wall in walls:
-            wall.draw()
+            wall.draw(screen)
         for dot in dots:
-            dot.draw()
+            dot.draw(screen)
         for power_dot in power_dots:
-            power_dot.draw()
-        pacman.draw()
-        ghost.draw()
+            power_dot.draw(screen)
+        pacman.draw(screen)
+        ghost.draw(screen)
         
         # 显示分数和能量模式状态
         font = pygame.font.Font(None, 36)
@@ -532,7 +265,7 @@ def main():
         screen.blit(score_text, (10, 10))
         
         if pacman.power_mode:
-            power_text = font.render('INVINCIBLE!', True, POWER_DOT_COLOR)
+            power_text = font.render('INVINCIBLE!', True, (255, 50, 50))
             screen.blit(power_text, (10, 50))
 
         # 如果游戏结束或胜利，显示相应画面
@@ -570,4 +303,4 @@ def main():
         clock.tick(60)
 
 if __name__ == '__main__':
-    main() 
+    main()
