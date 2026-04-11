@@ -1,4 +1,5 @@
-"""固定迷宫地图数据"""
+"""迷宫生成与地图数据"""
+import random
 from game_objects import Wall
 from settings import MAZE_ROWS, MAZE_COLS, WINDOW_WIDTH, WINDOW_HEIGHT, WALL_MARGIN
 
@@ -16,59 +17,58 @@ GRAVITY = 6
 COOP_TRIGGER = 7
 
 
-def _base_walls():
-    """通用的迷宫外框和基本通道"""
-    m = [[WALL_CELL] * MAZE_COLS for _ in range(MAZE_ROWS)]
-    # 打开所有奇数行列的通道（经典迷宫骨架）
-    for r in range(1, MAZE_ROWS - 1, 2):
-        for c in range(1, MAZE_COLS - 1, 2):
-            m[r][c] = EMPTY
-    # 横向连接
-    for r in range(1, MAZE_ROWS - 1, 2):
-        for c in range(1, MAZE_COLS - 2, 2):
-            m[r][c + 1] = EMPTY
-    # 纵向连接
-    for r in range(1, MAZE_ROWS - 2, 2):
-        for c in range(1, MAZE_COLS - 1, 2):
-            m[r + 1][c] = EMPTY
-    return m
+def _carve_maze(level_num):
+    """使用递归回溯算法生成迷宫（和原版 pacman.py 一样的算法）"""
+    maze = [[WALL_CELL] * MAZE_COLS for _ in range(MAZE_ROWS)]
+
+    def carve_path(x, y):
+        maze[y][x] = EMPTY
+        directions = [(0, 2), (2, 0), (0, -2), (-2, 0)]
+        random.shuffle(directions)
+        for dx, dy in directions:
+            new_x, new_y = x + dx, y + dy
+            if (0 <= new_x < MAZE_COLS and 0 <= new_y < MAZE_ROWS
+                    and maze[new_y][new_x] == WALL_CELL):
+                maze[y + dy // 2][x + dx // 2] = EMPTY
+                carve_path(new_x, new_y)
+
+    # 用关卡号作为种子，每关迷宫固定但不同
+    random.seed(level_num * 1000 + 42)
+    carve_path(1, 1)
+
+    # 确保入口和出口
+    maze[1][1] = EMPTY
+    maze[MAZE_ROWS - 2][MAZE_COLS - 2] = EMPTY
+
+    # 中心房间（幽灵出生点）
+    cx = MAZE_COLS // 2
+    cy = MAZE_ROWS // 2
+    for y in range(cy - 1, cy + 2):
+        for x in range(cx - 1, cx + 2):
+            maze[y][x] = EMPTY
+    # 确保中心房间有出口
+    maze[cy][cx - 2] = EMPTY
+
+    # 确保重生区有足够空间
+    maze[1][2] = EMPTY
+    maze[2][1] = EMPTY
+    maze[1][MAZE_COLS - 2] = EMPTY
+    maze[1][MAZE_COLS - 3] = EMPTY
+    maze[2][MAZE_COLS - 2] = EMPTY
+
+    random.seed()
+    return maze
 
 
-def _open_room(m, cx, cy, size=2):
-    """在中心打开一个房间"""
-    for r in range(cy - size, cy + size + 1):
-        for c in range(cx - size, cx + size + 1):
-            if 0 < r < MAZE_ROWS - 1 and 0 < c < MAZE_COLS - 1:
-                m[r][c] = EMPTY
-
-
-def _spawn_areas(m):
-    """确保左上角和右上角有足够空间作为重生点"""
-    m[1][1] = EMPTY
-    m[1][2] = EMPTY
-    m[2][1] = EMPTY
-    m[1][MAZE_COLS - 2] = EMPTY
-    m[1][MAZE_COLS - 3] = EMPTY
-    m[2][MAZE_COLS - 2] = EMPTY
-
-
-def generate_level_maze(level_num):
-    """为指定关卡生成迷宫布局（含特殊格子标记）"""
-    m = _base_walls()
-    _open_room(m, MAZE_COLS // 2, MAZE_ROWS // 2, size=2)
-    _spawn_areas(m)
-
-    if level_num == 1:
-        pass  # 纯经典，无特殊格子
-
-    elif level_num == 2:
-        import random
-        random.seed(42)
+def _add_special_cells(maze, level_num):
+    """在已生成的迷宫通道上添加特殊格子"""
+    if level_num == 2:
+        random.seed(42 + level_num)
         bush_count = 0
         for r in range(2, MAZE_ROWS - 2):
             for c in range(2, MAZE_COLS - 2):
-                if m[r][c] == EMPTY and random.random() < 0.08 and bush_count < 20:
-                    m[r][c] = BUSH
+                if maze[r][c] == EMPTY and random.random() < 0.08 and bush_count < 20:
+                    maze[r][c] = BUSH
                     bush_count += 1
         random.seed()
 
@@ -81,35 +81,38 @@ def generate_level_maze(level_num):
         ]
         for r1, c1, r2, c2 in teleport_pairs:
             if 0 < r1 < MAZE_ROWS - 1 and 0 < c1 < MAZE_COLS - 1:
-                if m[r1][c1] in (EMPTY, WALL_CELL):
-                    m[r1][c1] = TELEPORT_A
+                if maze[r1][c1] in (EMPTY, WALL_CELL):
+                    maze[r1][c1] = TELEPORT_A
             if 0 < r2 < MAZE_ROWS - 1 and 0 < c2 < MAZE_COLS - 1:
-                if m[r2][c2] in (EMPTY, WALL_CELL):
-                    m[r2][c2] = TELEPORT_B
+                if maze[r2][c2] in (EMPTY, WALL_CELL):
+                    maze[r2][c2] = TELEPORT_B
 
     elif level_num == 4:
-        import random
-        random.seed(99)
+        random.seed(99 + level_num)
         ice_count = 0
         for r in range(2, MAZE_ROWS - 2):
             for c in range(2, MAZE_COLS - 2):
-                if m[r][c] == EMPTY and random.random() < 0.12 and ice_count < 25:
-                    m[r][c] = ICE
+                if maze[r][c] == EMPTY and random.random() < 0.12 and ice_count < 25:
+                    maze[r][c] = ICE
                     ice_count += 1
         random.seed()
 
     elif level_num == 5:
-        import random
-        random.seed(77)
+        random.seed(77 + level_num)
         grav_count = 0
         for r in range(2, MAZE_ROWS - 2):
             for c in range(2, MAZE_COLS - 2):
-                if m[r][c] == EMPTY and random.random() < 0.08 and grav_count < 15:
-                    m[r][c] = GRAVITY
+                if maze[r][c] == EMPTY and random.random() < 0.08 and grav_count < 15:
+                    maze[r][c] = GRAVITY
                     grav_count += 1
         random.seed()
 
-    return m
+
+def generate_level_maze(level_num):
+    """为指定关卡生成迷宫布局（含特殊格子标记）"""
+    maze = _carve_maze(level_num)
+    _add_special_cells(maze, level_num)
+    return maze
 
 
 def maze_to_walls(maze_data):
@@ -127,7 +130,7 @@ def maze_to_walls(maze_data):
 
 
 def get_spawn_positions(maze_data):
-    """获取两个玩家的重生位置"""
+    """获取两个玩家的重生位置（左上角和右上角）"""
     p1_x = CELL_W * 1.5
     p1_y = CELL_H * 1.5
     p2_x = (MAZE_COLS - 2) * CELL_W + CELL_W * 0.5
@@ -180,7 +183,6 @@ def get_dot_positions(maze_data):
 
 def get_power_dot_positions(maze_data, count):
     """随机选择动力豆位置"""
-    import random
     available = []
     for r in range(2, MAZE_ROWS - 2):
         for c in range(2, MAZE_COLS - 2):
@@ -203,7 +205,6 @@ def get_golden_dot_position(maze_data):
                     r * CELL_H + CELL_H // 2,
                 ))
     if candidates:
-        import random
         random.seed(123)
         pos = random.choice(candidates)
         random.seed()
