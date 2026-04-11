@@ -110,6 +110,8 @@ class Pacman:
         # 冰面滑行状态
         self.slide_dx = 0
         self.slide_dy = 0
+        # 传送门冷却（防止反复传送）
+        self.teleport_cooldown = 0
 
     def draw(self, screen):
         if not self.alive or self.is_eaten:
@@ -307,6 +309,8 @@ class Pacman:
             self.power_timer -= 1
             if self.power_timer <= 0:
                 self.power_mode = False
+        if self.teleport_cooldown > 0:
+            self.teleport_cooldown -= 1
 
     def kill(self):
         """被幽灵吃掉"""

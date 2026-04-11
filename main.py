@@ -181,6 +181,8 @@ def main():
         """处理传送门机制"""
         if not special_cells:
             return
+        if player.teleport_cooldown > 0:
+            return
         r, c = player.get_grid_pos()
         cell_type = special_cells.get((r, c), 0)
 
@@ -189,6 +191,7 @@ def main():
                 if ttype == TELEPORT_B and (tr, tc) != (r, c):
                     player.x = tc * CELL_W + CELL_W * 0.5
                     player.y = tr * CELL_H + CELL_H * 0.5
+                    player.teleport_cooldown = 30
                     particles.ring(player.x, player.y, CYAN, count=10)
                     break
         elif cell_type == TELEPORT_B:
@@ -196,6 +199,7 @@ def main():
                 if ttype == TELEPORT_A and (tr, tc) != (r, c):
                     player.x = tc * CELL_W + CELL_W * 0.5
                     player.y = tr * CELL_H + CELL_H * 0.5
+                    player.teleport_cooldown = 30
                     particles.ring(player.x, player.y, CYAN, count=10)
                     break
 
@@ -276,7 +280,7 @@ def main():
                 mx, my = event.pos
                 btn_radius = 45
                 start_x = WINDOW_WIDTH // 2 - 2 * 120
-                btn_y = 420
+                btn_y = 350
                 for i in range(5):
                     bx = start_x + i * 120
                     dist = math.sqrt((mx - bx) ** 2 + (my - btn_y) ** 2)
@@ -426,8 +430,10 @@ def main():
                     pygame.draw.circle(screen, color, (cx, cy), CELL_W // 3)
                     pygame.draw.circle(screen, WHITE, (cx, cy), CELL_W // 6)
 
-            # 墙壁
+            # 墙壁（使用关卡配色）
+            wall_color = palette.get('wall', (0, 0, 190))
             for wall in walls:
+                wall.color = wall_color
                 wall.draw(screen)
 
             # 豆子
