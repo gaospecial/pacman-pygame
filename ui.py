@@ -8,17 +8,23 @@ from settings import (
 
 _font_cache = {}
 
+# 中文字体路径（macOS）
+_CN_FONT_PATH = '/System/Library/Fonts/STHeiti Medium.ttc'
+
 
 def _get_font(size):
     if size not in _font_cache:
-        _font_cache[size] = pygame.font.Font(None, size)
+        try:
+            _font_cache[size] = pygame.font.Font(_CN_FONT_PATH, size)
+        except Exception:
+            _font_cache[size] = pygame.font.Font(None, size)
     return _font_cache[size]
 
 
 def draw_hud(screen, players, level_config, lives, power_timer_pct, palette):
     """绘制游戏内 HUD（顶部栏 + 底部栏）"""
-    font_sm = _get_font(24)
-    font_md = _get_font(32)
+    font_sm = _get_font(28)
+    font_md = _get_font(36)
 
     # 顶部栏
     team_score = sum(p.score for p in players)
@@ -29,35 +35,35 @@ def draw_hud(screen, players, level_config, lives, power_timer_pct, palette):
     p2_surf = font_sm.render(f'P2: {players[1].score}', True, CYAN)
     team_surf = font_sm.render(f'团队: {team_score}', True, WHITE)
 
-    screen.blit(name_surf, (10, 8))
-    screen.blit(p1_surf, (WINDOW_WIDTH // 2 - 100, 12))
-    screen.blit(p2_surf, (WINDOW_WIDTH // 2, 12))
-    screen.blit(team_surf, (WINDOW_WIDTH - 150, 12))
+    screen.blit(name_surf, (15, 10))
+    screen.blit(p1_surf, (WINDOW_WIDTH // 2 - 150, 14))
+    screen.blit(p2_surf, (WINDOW_WIDTH // 2 + 20, 14))
+    screen.blit(team_surf, (WINDOW_WIDTH - 200, 14))
 
     # 分隔线
-    pygame.draw.line(screen, GRAY, (0, 40), (WINDOW_WIDTH, 40), 1)
+    pygame.draw.line(screen, GRAY, (0, 48), (WINDOW_WIDTH, 48), 1)
 
     # 底部栏 - 生命（心形）
-    bottom_y = WINDOW_HEIGHT - 30
+    bottom_y = WINDOW_HEIGHT - 35
     for i in range(MAX_LIVES):
-        hx = 15 + i * 25
+        hx = 20 + i * 30
         if i < lives:
-            _draw_heart(screen, hx, bottom_y, 8, HEART_COLOR)
+            _draw_heart(screen, hx, bottom_y, 10, HEART_COLOR)
         else:
-            _draw_heart(screen, hx, bottom_y, 8, GRAY)
+            _draw_heart(screen, hx, bottom_y, 10, GRAY)
 
     # 动力豆计时条
     if power_timer_pct > 0:
-        bar_w = 150
-        bar_h = 8
-        bar_x = WINDOW_WIDTH - bar_w - 15
-        bar_y = bottom_y - 4
+        bar_w = 200
+        bar_h = 10
+        bar_x = WINDOW_WIDTH - bar_w - 20
+        bar_y = bottom_y - 5
         pygame.draw.rect(screen, GRAY, (bar_x, bar_y, bar_w, bar_h), 1)
         fill_w = int(bar_w * power_timer_pct)
         pygame.draw.rect(screen, RED, (bar_x, bar_y, fill_w, bar_h))
 
     # 底部分隔线
-    pygame.draw.line(screen, GRAY, (0, WINDOW_HEIGHT - 40), (WINDOW_WIDTH, WINDOW_HEIGHT - 40), 1)
+    pygame.draw.line(screen, GRAY, (0, WINDOW_HEIGHT - 50), (WINDOW_WIDTH, WINDOW_HEIGHT - 50), 1)
 
 
 def _draw_heart(screen, x, y, size, color):
@@ -76,26 +82,26 @@ def _draw_heart(screen, x, y, size, color):
 def draw_menu(screen, unlocked_level):
     """绘制主菜单"""
     screen.fill(BLACK)
-    font_title = _get_font(72)
-    font_sub = _get_font(28)
-    font_btn = _get_font(36)
-    font_ver = _get_font(20)
+    font_title = _get_font(84)
+    font_sub = _get_font(32)
+    font_btn = _get_font(42)
+    font_ver = _get_font(24)
 
     # 标题
     title = font_title.render('吃豆人双人版', True, YELLOW)
-    screen.blit(title, (WINDOW_WIDTH // 2 - title.get_width() // 2, 80))
+    screen.blit(title, (WINDOW_WIDTH // 2 - title.get_width() // 2, 100))
 
     sub = font_sub.render('双人合作 · 主题关卡', True, CYAN)
-    screen.blit(sub, (WINDOW_WIDTH // 2 - sub.get_width() // 2, 160))
+    screen.blit(sub, (WINDOW_WIDTH // 2 - sub.get_width() // 2, 200))
 
     # 关卡选择按钮
     buttons = []
-    btn_radius = 30
-    start_x = WINDOW_WIDTH // 2 - 2 * 80
-    btn_y = 280
+    btn_radius = 45
+    start_x = WINDOW_WIDTH // 2 - 2 * 120
+    btn_y = 350
 
     for i in range(5):
-        bx = start_x + i * 80
+        bx = start_x + i * 120
         level_num = i + 1
         unlocked = level_num <= unlocked_level
         color = LEVEL_PALETTES[level_num]['accent'] if unlocked else GRAY
@@ -109,15 +115,15 @@ def draw_menu(screen, unlocked_level):
         # 关卡名
         name = LEVEL_PALETTES[level_num]['name']
         name_text = font_ver.render(name, True, color)
-        screen.blit(name_text, (bx - name_text.get_width() // 2, btn_y + btn_radius + 5))
+        screen.blit(name_text, (bx - name_text.get_width() // 2, btn_y + btn_radius + 8))
 
     # 操作提示
     hint = font_sub.render('点击关卡开始 | 方向键+WASD双人操作', True, GRAY)
-    screen.blit(hint, (WINDOW_WIDTH // 2 - hint.get_width() // 2, 430))
+    screen.blit(hint, (WINDOW_WIDTH // 2 - hint.get_width() // 2, 520))
 
     # 版本
     ver = font_ver.render(f'v{VERSION} | by 高子琦 高子瑞', True, GRAY)
-    screen.blit(ver, (WINDOW_WIDTH // 2 - ver.get_width() // 2, WINDOW_HEIGHT - 30))
+    screen.blit(ver, (WINDOW_WIDTH // 2 - ver.get_width() // 2, WINDOW_HEIGHT - 40))
 
     return buttons
 
@@ -127,9 +133,9 @@ def draw_level_intro(screen, level_config, palette, timer, duration):
     bg = palette.get('background', BLACK)
     screen.fill(bg)
 
-    font_num = _get_font(96)
-    font_name = _get_font(48)
-    font_hint = _get_font(28)
+    font_num = _get_font(120)
+    font_name = _get_font(56)
+    font_hint = _get_font(32)
     accent = palette.get('accent', GOLD)
 
     # 关卡编号
@@ -145,11 +151,11 @@ def draw_level_intro(screen, level_config, palette, timer, duration):
     # 提示
     hint_text = font_hint.render(level_config.hint, True, accent)
     screen.blit(hint_text, (WINDOW_WIDTH // 2 - hint_text.get_width() // 2,
-                             WINDOW_HEIGHT // 2 + 60))
+                             WINDOW_HEIGHT // 2 + 70))
 
     # 进度条
-    bar_w = 300
-    bar_h = 4
+    bar_w = 400
+    bar_h = 6
     bar_x = WINDOW_WIDTH // 2 - bar_w // 2
     bar_y = WINDOW_HEIGHT * 3 // 4
     pygame.draw.rect(screen, GRAY, (bar_x, bar_y, bar_w, bar_h))
@@ -163,9 +169,9 @@ def draw_level_complete(screen, players, level_config, is_final):
     overlay.fill((0, 0, 0, 180))
     screen.blit(overlay, (0, 0))
 
-    font_big = _get_font(64)
-    font_md = _get_font(36)
-    font_sm = _get_font(28)
+    font_big = _get_font(72)
+    font_md = _get_font(42)
+    font_sm = _get_font(32)
 
     if is_final:
         main_text = font_big.render('恭喜通关！', True, GOLD)
@@ -181,15 +187,15 @@ def draw_level_complete(screen, players, level_config, is_final):
 
     p1_text = font_sm.render(f'玩家1: {players[0].score}', True, YELLOW)
     p2_text = font_sm.render(f'玩家2: {players[1].score}', True, CYAN)
-    screen.blit(p1_text, (WINDOW_WIDTH // 2 - 100, WINDOW_HEIGHT // 2 + 50))
-    screen.blit(p2_text, (WINDOW_WIDTH // 2 + 20, WINDOW_HEIGHT // 2 + 50))
+    screen.blit(p1_text, (WINDOW_WIDTH // 2 - 150, WINDOW_HEIGHT // 2 + 60))
+    screen.blit(p2_text, (WINDOW_WIDTH // 2 + 30, WINDOW_HEIGHT // 2 + 60))
 
     if is_final:
         hint = font_sm.render('按 R 重新开始 | 按 M 返回菜单', True, GRAY)
     else:
         hint = font_sm.render('按 N 进入下一关', True, GRAY)
     screen.blit(hint, (WINDOW_WIDTH // 2 - hint.get_width() // 2,
-                        WINDOW_HEIGHT * 2 // 3 + 30))
+                        WINDOW_HEIGHT * 2 // 3 + 40))
 
 
 def draw_game_over(screen, players):
@@ -198,9 +204,9 @@ def draw_game_over(screen, players):
     overlay.fill((0, 0, 0, 180))
     screen.blit(overlay, (0, 0))
 
-    font_big = _get_font(64)
-    font_md = _get_font(36)
-    font_sm = _get_font(28)
+    font_big = _get_font(72)
+    font_md = _get_font(42)
+    font_sm = _get_font(32)
 
     main_text = font_big.render('游戏结束！', True, RED)
     screen.blit(main_text, (WINDOW_WIDTH // 2 - main_text.get_width() // 2,

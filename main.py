@@ -24,6 +24,7 @@ from levels import get_level, get_level_count
 from particles import ParticleManager
 from ui import (
     draw_hud, draw_menu, draw_level_intro, draw_level_complete, draw_game_over,
+    _get_font,
 )
 
 
@@ -206,7 +207,7 @@ def main():
                     if i != j and other.alive and not other.is_eaten:
                         dist = math.sqrt((other.x - p.spawn_x) ** 2 +
                                          (other.y - p.spawn_y) ** 2)
-                        if dist < 20:
+                        if dist < 30:
                             p.revive()
                             particles.ring(p.spawn_x, p.spawn_y,
                                            PLAYER_COLORS.get(p.player_num, YELLOW),
@@ -273,11 +274,11 @@ def main():
 
             elif event.type == pygame.MOUSEBUTTONDOWN and state == STATE_MENU:
                 mx, my = event.pos
-                btn_radius = 30
-                start_x = WINDOW_WIDTH // 2 - 2 * 80
-                btn_y = 280
+                btn_radius = 45
+                start_x = WINDOW_WIDTH // 2 - 2 * 120
+                btn_y = 420
                 for i in range(5):
-                    bx = start_x + i * 80
+                    bx = start_x + i * 120
                     dist = math.sqrt((mx - bx) ** 2 + (my - btn_y) ** 2)
                     if dist <= btn_radius:
                         level_num = i + 1
@@ -457,7 +458,7 @@ def main():
                      get_power_timer_pct(), palette)
 
             # 无敌文字
-            font_sm = pygame.font.Font(None, 24)
+            font_sm = _get_font(28)
             for player in players:
                 if player.power_mode and not player.is_eaten:
                     inv_text = font_sm.render('无敌!', True, RED)
