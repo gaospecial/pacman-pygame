@@ -1,209 +1,211 @@
-# Pac-Man Enhanced - Design Specification
+# 吃豆人双人合作版 - 设计文档
 
-**Date**: 2026-04-11
-**Version**: 2.0.0
-**Authors**: 高子琦, 高子瑞, Chun-Hui Gao
+**日期**: 2026-04-11
+**版本**: 2.0.0
+**作者**: 高子琦, 高子瑞, Chun-Hui Gao
 
-## Overview
+## 概述
 
-Upgrade the existing single-player Pac-Man game into a **local co-op multiplayer, themed-level** Pac-Man, built entirely with pure pygame (no external art assets). Inspired by the cooperative spirit and visual charm of "It Takes Two" (双人成行).
+将现有的单人吃豆人游戏升级为**本地双人合作·主题关卡制**吃豆人，完全使用纯 pygame 绘图（无需外部美术资源）。以《双人成行》的合作精神和视觉魅力为灵感。
 
 ---
 
-## 1. Architecture
+## 1. 架构设计
 
-### File Structure
+### 文件结构
 
 ```
 pacman-pygame/
-├── main.py              # Entry point, scene manager (menu → level → results)
-├── settings.py          # Global config (window, colors, level parameters)
-├── game_objects.py      # Entity classes (Pacman, Ghost, Dot, PowerDot, Wall)
-├── maze.py              # Maze generation and level map loading
-├── levels.py            # Level definitions (theme, mechanics, parameters)
-├── ui.py                # UI components (buttons, text, transition animations)
-├── particles.py         # Simple particle effects system
-├── sounds/              # Sound effects directory
-└── docs/                # Design documents
+├── main.py              # 入口，场景管理器（菜单→关卡→结算）
+├── settings.py          # 全局配置（窗口、颜色、关卡参数）
+├── game_objects.py      # 实体类（吃豆人、幽灵、豆子、动力豆、墙壁）
+├── maze.py              # 迷宫生成与关卡地图加载
+├── levels.py            # 关卡定义（主题、机制、参数）
+├── ui.py                # UI 组件（按钮、文字、过渡动画）
+├── particles.py         # 简单粒子效果系统
+├── sounds/              # 音效目录
+└── docs/                # 设计文档
 ```
 
-### State Machine
+### 状态机
 
-Game states: `MENU` → `LEVEL_INTRO` → `PLAYING` → `LEVEL_COMPLETE` / `GAME_OVER` → `MENU`
+游戏状态：`菜单` → `关卡介绍` → `游戏中` → `通关` / `游戏结束` → `菜单`
 
-- `MENU`: Title screen with level select buttons
-- `LEVEL_INTRO`: "Level X - Theme Name" splash, auto-advances after 2 seconds
-- `PLAYING`: Main gameplay loop
-- `LEVEL_COMPLETE`: Victory screen, score summary, proceed to next level
-- `GAME_OVER`: Death screen, retry or return to menu
+- `菜单`：标题画面，含关卡选择按钮
+- `关卡介绍`：显示"第X关 - XXX主题"提示，2秒后自动进入
+- `游戏中`：主游戏循环
+- `通关`：胜利画面，分数汇总，进入下一关
+- `游戏结束`：死亡画面，重试或返回菜单
 
-### Key Design Principles
+### 核心设计原则
 
-- Each file has a single clear responsibility
-- Level parameters defined as data (dicts/config), not hardcoded logic
-- Entity classes are reused across levels, behavior driven by level config
-- Particle system is lightweight, additive layer over existing rendering
-
----
-
-## 2. Multiplayer System
-
-### Controls
-
-| Player | Movement | Color |
-|--------|----------|-------|
-| Player 1 | Arrow keys (↑↓←→) | Yellow |
-| Player 2 | WASD | Cyan |
-
-### Visual Differentiation
-
-- Player 1: Yellow body + single eye
-- Player 2: Cyan body + double eye
-- Both players have trailing particle effects (yellow/cyan) for visibility
-
-### Cooperative Mechanics
-
-- **Shared score**: Both players contribute to one team score, individual scores also displayed
-- **Shared life**: If either player touches a ghost → both are in danger. Game Over only when BOTH players are eaten
-- **Power dot effect**: When one player eats a power dot, BOTH players get temporary invincibility
-- **Revive mechanic**: If one player is eaten by a ghost, they become a "ghost" (immobile, at spawn point). The surviving player can walk to the spawn point to revive them. If both are eaten → Game Over
-- **Co-op triggers**: Certain tiles require BOTH players standing on them simultaneously to activate (e.g., open hidden passage, eliminate all ghosts)
-
-### Spawn Points
-
-- Player 1: Top-left corner of maze
-- Player 2: Top-right corner of maze
+- 每个文件职责单一清晰
+- 关卡参数以数据（字典/配置）定义，而非硬编码逻辑
+- 实体类跨关卡复用，行为由关卡配置驱动
+- 粒子系统轻量，作为现有渲染的叠加层
 
 ---
 
-## 3. Level System (5 Themed Levels)
+## 2. 双人系统
 
-Each level has a fixed maze layout (not procedurally generated) for controlled level design.
+### 操作方式
 
-| # | Theme | Wall Color | Special Mechanic | Ghosts | Difficulty |
-|---|-------|------------|------------------|--------|------------|
-| 1 | Classic | Deep blue | None (learn controls) | 2 | ★ |
-| 2 | Forest | Deep green | Bush slowdown zones | 3 | ★★ |
-| 3 | Candy | Pink-purple | Teleporters (paired portals) | 3 | ★★★ |
-| 4 | Frost | Ice blue | Ice patches (sliding/inertia) | 4 | ★★★★ |
-| 5 | Space | Deep purple + stars | Gravity reversal zones | 5 | ★★★★★ |
+| 玩家 | 移动控制 | 颜色 |
+|------|----------|------|
+| 玩家1 | 方向键（↑↓←→） | 黄色 |
+| 玩家2 | WASD | 青色 |
 
-### Level-Specific Mechanics Detail
+### 视觉区分
 
-**Level 2 - Forest**: Certain tiles are "bushes" (drawn as green patches). Walking through them reduces speed by 50%. Ghosts are unaffected by bushes.
+- 玩家1：黄色身体 + 单眼
+- 玩家2：青色身体 + 双眼
+- 两人移动时身后都有尾迹粒子效果（黄色/青色），方便辨认
 
-**Level 3 - Candy**: Paired teleporter tiles (drawn as glowing circles). Stepping on one instantly transports the player to its paired teleporter. Teleporters are color-coded by pair.
+### 合作机制
 
-**Level 4 - Frost**: "Ice patch" tiles cause the player to slide in the current direction until hitting a wall. Normal movement resumes on non-ice tiles. Ghosts walk normally on ice.
+- **共享分数**：两人共同贡献一个团队总分，同时各自显示个人得分
+- **共享生命**：任何一人碰到幽灵都会陷入危险，两人都被吃掉才算游戏结束
+- **动力豆效果**：一人吃到动力豆，两人同时获得短暂无敌
+- **救援机制**：一人被幽灵吃掉后变为"幽灵形态"（无法移动，停在重生点）。存活的玩家走到重生点可救活队友。两人都被吃掉才 Game Over
+- **合作机关**：某些特殊格子需要两人同时站上去才能触发（如打开隐藏通道、消灭所有幽灵）
 
-**Level 5 - Space**: "Gravity zones" (drawn with arrows on floor) reverse the player's controls while inside (up becomes down, left becomes right). Lasts only while in the zone.
+### 重生点
 
-### Victory Condition
-
-- Both players cooperate to eat all dots on the map
-- Completion triggers LEVEL_COMPLETE → proceed to next level
-- After Level 5, show final victory screen with total score across all levels
-
-### Hidden Collectibles
-
-- Each level has 1 hidden "Golden Dot" (+50 points)
-- Golden dots are placed in hard-to-reach or non-obvious locations
-- Collected golden dots carry bonus to final score
+- 玩家1：迷宫左上角
+- 玩家2：迷宫右上角
 
 ---
 
-## 4. Visual Style - "Colorful Themed" Aesthetic
+## 3. 关卡系统（5个主题关卡）
 
-### Color Palettes Per Level
+每关使用固定迷宫布局（非程序化生成），确保关卡设计可控。
 
-| Level | Background | Walls | Dots | Power Dots | Accent |
-|-------|-----------|-------|------|------------|--------|
-| Classic | Black | (0, 0, 190) | White | Pulsing red | Gold UI |
-| Forest | (0, 30, 0) | (0, 100, 0) | (144, 238, 144) | Glowing green | Leaf green |
-| Candy | (40, 0, 40) | (180, 0, 180) | Rainbow (random) | Sparkling pink | Hot pink |
-| Frost | (0, 0, 40) | (100, 180, 255) | White/blue alternation | Icy glow | Cyan |
-| Space | (5, 0, 20) | (80, 0, 120) | Twinkling white | Nebula purple | Violet |
+| 编号 | 主题 | 墙壁颜色 | 特殊机制 | 幽灵数量 | 难度 |
+|------|------|----------|----------|----------|------|
+| 1 | 经典 | 深蓝 | 无，熟悉操作 | 2 | ★ |
+| 2 | 森林 | 深绿 | 树丛减速区 | 3 | ★★ |
+| 3 | 糖果 | 粉紫 | 传送门（成对出现） | 3 | ★★★ |
+| 4 | 冰霜 | 冰蓝 | 冰面滑行（惯性移动） | 4 | ★★★★ |
+| 5 | 太空 | 深紫+星空 | 重力异常区（方向反转） | 5 | ★★★★★ |
 
-### Particle Effects
+### 各关特殊机制详解
 
-- **Dot collection**: 4-6 small particles burst outward from dot position, matching dot color, fade over 20 frames
-- **Power dot collection**: Larger burst (10-12 particles) with glow, fade over 30 frames
-- **Player trail**: 1 particle per frame behind each player (yellow/cyan), fade over 15 frames
-- **Ghost defeated**: 8 particles scatter in circular pattern, ghost color, fade over 25 frames
-- **Revive**: Ring of particles expanding outward from spawn point
+**第2关 - 森林**：部分格子是"树丛"（绘制为绿色斑块）。走上去速度降低50%。幽灵不受树丛影响。
 
-Implementation: Simple particle class with (x, y, vx, vy, color, lifetime, decay). Rendered after entities, before UI overlay.
+**第3关 - 糖果**：成对的传送门格子（绘制为发光圆圈）。踩上去后瞬间传送到配对的传送门。传送门按对用颜色区分。
 
-### UI Design
+**第4关 - 冰霜**："冰面"格子会让玩家沿当前方向滑行，直到撞到墙壁。非冰面格子恢复正常移动。幽灵在冰面上正常行走。
 
-**In-game HUD** (top bar):
+**第5关 - 太空**："重力异常区"（地板上画有箭头）会让身处其中的玩家操作反转（上变下、左变右）。离开异常区后恢复正常。
+
+### 通关条件
+
+- 两人合作吃光地图上的所有豆子
+- 通关后触发"关卡完成" → 进入下一关
+- 通过第5关后显示最终胜利画面，展示5关总分
+
+### 隐藏收集品
+
+- 每关有1个隐藏的"金豆子"（+50分）
+- 金豆子放在不易发现或难以到达的位置
+- 金豆子的分数计入最终总分
+
+---
+
+## 4. 视觉风格 - "多彩主题风"
+
+### 各关配色方案
+
+| 关卡 | 背景色 | 墙壁色 | 豆子色 | 动力豆 | 强调色 |
+|------|--------|--------|--------|--------|--------|
+| 经典 | 黑色 | (0, 0, 190) | 白色 | 脉冲红色 | 金色 |
+| 森林 | (0, 30, 0) | (0, 100, 0) | (144, 238, 144) | 发光绿色 | 叶绿色 |
+| 糖果 | (40, 0, 40) | (180, 0, 180) | 彩虹（随机色） | 闪烁粉色 | 亮粉色 |
+| 冰霜 | (0, 0, 40) | (100, 180, 255) | 白/蓝交替 | 冰晶光泽 | 青色 |
+| 太空 | (5, 0, 20) | (80, 0, 120) | 闪烁白色 | 星云紫色 | 紫罗兰 |
+
+### 粒子效果
+
+- **吃豆子**：从豆子位置向外飞出4-6个小粒子，颜色与豆子一致，20帧内渐消
+- **吃动力豆**：更大范围的爆炸效果（10-12个粒子），带光晕，30帧内渐消
+- **玩家尾迹**：每帧在玩家身后产生1个粒子（黄色/青色），15帧内渐消
+- **幽灵被消灭**：8个粒子向四周散开，幽灵颜色，25帧内渐消
+- **救援**：从重生点向外扩散一圈粒子环
+
+实现方式：简单的粒子类，包含 (x, y, vx, vy, 颜色, 存活时间, 衰减速度)。在玩家之后、UI之前渲染。
+
+### UI 界面设计
+
+**游戏内顶部栏**：
 ```
-[Level Name]    [P1: 120]  [P2: 80]    [Team: 200]
+[关卡名]    [玩家1: 120]  [玩家2: 80]    [团队: 200]
 ```
 
-**Bottom bar**:
-- Life icons (heart shapes, max 3 shared lives)
-- Power mode timer bar (shrinking horizontal bar)
+**底部栏**：
+- 生命图标（心形，最多3条共享命）
+- 动力豆计时条（逐渐缩短的水平条）
 
-**Menu screen**:
-- Large title "PAC-MAN CO-OP" with retro-styled font
-- 5 circular level-select buttons (numbered 1-5)
-- Locked levels shown grayed out (progressive unlock)
-- Footer: version number + credit
+**菜单画面**：
+- 大标题 "吃豆人双人版"，复古风格字体
+- 5个圆形关卡选择按钮（编号1-5）
+- 未解锁的关卡显示为灰色（渐进式解锁）
+- 底部：版本号 + 作者信息
 
-**Level intro screen**:
-- Large level number + theme name
-- Brief mechanic hint (e.g., "Watch out for teleporters!")
-- 2-second countdown or auto-advance
-
----
-
-## 5. Implementation Notes
-
-### Rendering Order
-
-1. Background (solid color per level)
-2. Walls (themed color)
-3. Special tiles (bushes, ice, teleporters, gravity zones)
-4. Dots
-5. Power dots
-6. Particles (behind players)
-7. Player 1
-8. Player 2
-9. Ghosts
-10. Particles (front layer)
-11. HUD (top + bottom bars)
-12. Overlay (menus, transitions)
-
-### Input Handling
-
-- Both players' input processed every frame via `pygame.key.get_pressed()`
-- No key conflict: arrow keys and WASD are completely independent
-- Menu navigation: arrow keys or mouse click
-
-### Performance Considerations
-
-- Particle count capped at 200 active particles
-- Level maps are 2D arrays (same 17×23 grid as current)
-- Ghost AI: same chase/wander logic, configurable speed and count per level
+**关卡介绍画面**：
+- 大号关卡编号 + 主题名称
+- 机制提示（如"小心传送门！"）
+- 2秒倒计时或自动进入
 
 ---
 
-## 6. Scope Summary
+## 5. 实现要点
 
-### In Scope
-- Local 2-player co-op (same keyboard)
-- 5 themed levels with unique mechanics
-- Particle effects system
-- Themed visual palettes
-- Revive mechanic
-- Co-op trigger tiles
-- Progressive level unlock
-- Golden dot hidden collectibles
+### 渲染顺序
 
-### Out of Scope (Future)
-- Online multiplayer
-- Level editor
-- Custom character selection
-- Boss battles
-- Sound/music composition (use existing sound files)
+1. 背景（每关纯色）
+2. 墙壁（主题色）
+3. 特殊格子（树丛、冰面、传送门、重力区）
+4. 豆子
+5. 动力豆
+6. 粒子（玩家后层）
+7. 玩家1
+8. 玩家2
+9. 幽灵
+10. 粒子（玩家前层）
+11. HUD（顶栏 + 底栏）
+12. 遮罩层（菜单、过渡画面）
+
+### 输入处理
+
+- 每帧通过 `pygame.key.get_pressed()` 同时处理两位玩家的输入
+- 无按键冲突：方向键和 WASD 完全独立
+- 菜单导航：方向键或鼠标点击
+
+### 性能考虑
+
+- 粒子数量上限200个
+- 关卡地图为二维数组（与现有17×23网格相同）
+- 幽灵AI：沿用追逐/游荡逻辑，速度和数量由关卡配置
+
+---
+
+## 6. 范围总结
+
+### 本期包含
+
+- 本地双人同屏合作
+- 5个主题关卡，各有独特机制
+- 粒子特效系统
+- 主题化视觉配色
+- 救援机制
+- 合作机关格子
+- 渐进式关卡解锁
+- 金豆子隐藏收集品
+
+### 后续可扩展
+
+- 网络联机多人
+- 关卡编辑器
+- 自定义角色选择
+- Boss 战
+- 音效/音乐创作（沿用现有音效文件）
