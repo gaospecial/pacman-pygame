@@ -178,7 +178,7 @@ def main():
         return 0
 
     def handle_teleport(player):
-        """处理传送门机制"""
+        """处理传送门机制：随机传送到任意一个传送门"""
         if not special_cells:
             return
         if player.teleport_cooldown > 0:
@@ -186,22 +186,16 @@ def main():
         r, c = player.get_grid_pos()
         cell_type = special_cells.get((r, c), 0)
 
-        if cell_type == TELEPORT_A:
-            for (tr, tc), ttype in special_cells.items():
-                if ttype == TELEPORT_B and (tr, tc) != (r, c):
-                    player.x = tc * CELL_W + CELL_W * 0.5
-                    player.y = tr * CELL_H + CELL_H * 0.5
-                    player.teleport_cooldown = 30
-                    particles.ring(player.x, player.y, CYAN, count=10)
-                    break
-        elif cell_type == TELEPORT_B:
-            for (tr, tc), ttype in special_cells.items():
-                if ttype == TELEPORT_A and (tr, tc) != (r, c):
-                    player.x = tc * CELL_W + CELL_W * 0.5
-                    player.y = tr * CELL_H + CELL_H * 0.5
-                    player.teleport_cooldown = 30
-                    particles.ring(player.x, player.y, CYAN, count=10)
-                    break
+        if cell_type in (TELEPORT_A, TELEPORT_B):
+            # 收集所有其他传送门位置
+            targets = [(tr, tc) for (tr, tc), ttype in special_cells.items()
+                       if ttype in (TELEPORT_A, TELEPORT_B) and (tr, tc) != (r, c)]
+            if targets:
+                tr, tc = random.choice(targets)
+                player.x = tc * CELL_W + CELL_W * 0.5
+                player.y = tr * CELL_H + CELL_H * 0.5
+                player.teleport_cooldown = 30
+                particles.ring(player.x, player.y, CYAN, count=10)
 
     def handle_revive():
         """处理救援机制：检查存活玩家是否走到被吃掉队友的重生点"""
@@ -287,6 +281,7 @@ def main():
                     if dist <= btn_radius:
                         level_num = i + 1
                         if level_num <= unlocked_level:
+                            menu_selection = i
                             current_level_num = level_num
                             start_level(current_level_num)
                             lives = 3
@@ -394,7 +389,7 @@ def main():
 
         # ===== 渲染 =====
         if state == STATE_MENU:
-            draw_menu(screen, unlocked_level)
+            draw_menu(screen, unlocked_level, menu_selection)
 
         elif state == STATE_LEVEL_INTRO:
             pass  # 已在上面绘制

@@ -22,9 +22,8 @@ class LevelConfig:
         self.maze_data = None
 
     def load(self):
-        """加载迷宫数据"""
-        if self.maze_data is None:
-            self.maze_data = generate_level_maze(self.num)
+        """加载迷宫数据（每次重新生成）"""
+        self.maze_data = generate_level_maze(self.num)
         return self.maze_data
 
 

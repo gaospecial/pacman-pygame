@@ -32,8 +32,8 @@ def _carve_maze(level_num):
                 maze[y + dy // 2][x + dx // 2] = EMPTY
                 carve_path(new_x, new_y)
 
-    # 用关卡号作为种子，每关迷宫固定但不同
-    random.seed(level_num * 1000 + 42)
+    # 随机种子，每次迷宫都不一样
+    random.seed()
     carve_path(1, 1)
 
     # 确保入口和出口

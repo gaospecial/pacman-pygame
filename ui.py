@@ -79,7 +79,7 @@ def _draw_heart(screen, x, y, size, color):
         pygame.draw.polygon(screen, color, points)
 
 
-def draw_menu(screen, unlocked_level):
+def draw_menu(screen, unlocked_level, selected=0):
     """绘制主菜单"""
     screen.fill(BLACK)
     font_title = _get_font(84)
@@ -104,10 +104,15 @@ def draw_menu(screen, unlocked_level):
         bx = start_x + i * 120
         level_num = i + 1
         unlocked = level_num <= unlocked_level
+        is_selected = (i == selected)
         color = LEVEL_PALETTES[level_num]['accent'] if unlocked else GRAY
         btn_rect = pygame.Rect(bx - btn_radius, btn_y - btn_radius,
                                btn_radius * 2, btn_radius * 2)
         buttons.append((btn_rect, level_num, unlocked))
+
+        # 选中时画外圈高亮
+        if is_selected and unlocked:
+            pygame.draw.circle(screen, WHITE, (bx, btn_y), btn_radius + 4)
         pygame.draw.circle(screen, color, (bx, btn_y), btn_radius)
         num_text = font_btn.render(str(level_num), True, WHITE if unlocked else BLACK)
         screen.blit(num_text, (bx - num_text.get_width() // 2,
