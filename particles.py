@@ -83,6 +83,8 @@ class ParticleManager:
 
     def ring(self, x, y, color, count=12, speed=3.0, lifetime=25):
         """环形扩散效果"""
+        if len(self.particles) >= MAX_PARTICLES:
+            return
         for i in range(count):
             angle = 2 * math.pi * i / count
             vx = math.cos(angle) * speed

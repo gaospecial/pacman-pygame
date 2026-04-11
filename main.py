@@ -1,6 +1,5 @@
 """吃豆人双人合作版 v2.0 - 主入口"""
-import os
-os.environ['SDL_AUDIODRIVER'] = 'coreaudio'
+# SDL_AUDIODRIVER 在 settings.py 中已设置
 
 import sys
 import math
@@ -10,14 +9,16 @@ import pygame.mixer
 import numpy as np
 
 from settings import (
-    VERSION, WINDOW_WIDTH, WINDOW_HEIGHT, FPS, BLACK, WHITE, RED, YELLOW,
+    VERSION, WINDOW_WIDTH, WINDOW_HEIGHT, FPS, POWER_MODE_DURATION,
+    MAZE_COLS, MAZE_ROWS, BLACK, WHITE, RED, YELLOW,
     CYAN, LEVEL_PALETTES, MECHANIC_TELEPORT, PLAYER_COLORS,
 )
 from game_objects import Pacman, Ghost, Dot, PowerDot, GoldenDot
 from maze import (
     maze_to_walls, get_spawn_positions,
     get_ghost_spawn_positions, get_dot_positions, get_power_dot_positions,
-    get_golden_dot_position, get_special_cells, TELEPORT_A, TELEPORT_B,
+    get_golden_dot_position, get_special_cells,
+    CELL_W, CELL_H, BUSH, ICE, TELEPORT_A, TELEPORT_B, GRAVITY,
 )
 from levels import get_level, get_level_count
 from particles import ParticleManager
@@ -67,6 +68,8 @@ def _create_beep_sounds():
             'death': pygame.sndarray.make_sound(death),
             'victory': pygame.sndarray.make_sound(victory),
             'eat': pygame.sndarray.make_sound(eat),
+            'eat_ghost': pygame.sndarray.make_sound(eat),
+            'eat_fruit': pygame.sndarray.make_sound(eat),
         }
     except Exception:
         return None
@@ -87,6 +90,7 @@ def main():
     state = STATE_MENU
     current_level_num = 1
     unlocked_level = 1
+    menu_selection = 0  # 菜单中选中的关卡索引 (0-4)
     current_level = None
     maze_data = None
     walls = []
@@ -169,7 +173,7 @@ def main():
             if p.power_mode and p.power_timer > max_timer:
                 max_timer = p.power_timer
         if max_timer > 0:
-            return max_timer / 300
+            return max_timer / POWER_MODE_DURATION
         return 0
 
     def handle_teleport(player):
@@ -182,19 +186,15 @@ def main():
         if cell_type == TELEPORT_A:
             for (tr, tc), ttype in special_cells.items():
                 if ttype == TELEPORT_B and (tr, tc) != (r, c):
-                    cell_w = WINDOW_WIDTH // 23
-                    cell_h = WINDOW_HEIGHT // 17
-                    player.x = tc * cell_w + cell_w * 0.5
-                    player.y = tr * cell_h + cell_h * 0.5
+                    player.x = tc * CELL_W + CELL_W * 0.5
+                    player.y = tr * CELL_H + CELL_H * 0.5
                     particles.ring(player.x, player.y, CYAN, count=10)
                     break
         elif cell_type == TELEPORT_B:
             for (tr, tc), ttype in special_cells.items():
                 if ttype == TELEPORT_A and (tr, tc) != (r, c):
-                    cell_w = WINDOW_WIDTH // 23
-                    cell_h = WINDOW_HEIGHT // 17
-                    player.x = tc * cell_w + cell_w * 0.5
-                    player.y = tr * cell_h + cell_h * 0.5
+                    player.x = tc * CELL_W + CELL_W * 0.5
+                    player.y = tr * CELL_H + CELL_H * 0.5
                     particles.ring(player.x, player.y, CYAN, count=10)
                     break
 
@@ -256,6 +256,20 @@ def main():
                             state = STATE_MENU
                     elif event.key == pygame.K_m:
                         state = STATE_MENU
+
+                elif state == STATE_MENU:
+                    if event.key == pygame.K_LEFT:
+                        menu_selection = max(0, menu_selection - 1)
+                    elif event.key == pygame.K_RIGHT:
+                        menu_selection = min(4, menu_selection + 1)
+                    elif event.key in (pygame.K_RETURN, pygame.K_SPACE):
+                        level_num = menu_selection + 1
+                        if level_num <= unlocked_level:
+                            current_level_num = level_num
+                            start_level(current_level_num)
+                            lives = 3
+                            state = STATE_LEVEL_INTRO
+                            intro_timer = 0
 
             elif event.type == pygame.MOUSEBUTTONDOWN and state == STATE_MENU:
                 mx, my = event.pos
@@ -385,33 +399,31 @@ def main():
             screen.fill(palette.get('background', BLACK))
 
             # 绘制特殊格子
-            cell_w = WINDOW_WIDTH // 23
-            cell_h = WINDOW_HEIGHT // 17
             for (r, c), cell_type in special_cells.items():
-                if cell_type == 2:  # BUSH
-                    rect = pygame.Rect(c * cell_w, r * cell_h, cell_w, cell_h)
+                if cell_type == BUSH:
+                    rect = pygame.Rect(c * CELL_W, r * CELL_H, CELL_W, CELL_H)
                     pygame.draw.rect(screen, (0, 80, 0), rect)
-                    cx, cy = c * cell_w + cell_w // 2, r * cell_h + cell_h // 2
+                    cx, cy = c * CELL_W + CELL_W // 2, r * CELL_H + CELL_H // 2
                     pygame.draw.circle(screen, (0, 120, 0), (cx - 3, cy - 3), 5)
                     pygame.draw.circle(screen, (0, 100, 0), (cx + 4, cy + 2), 4)
-                elif cell_type == 3:  # ICE
-                    rect = pygame.Rect(c * cell_w + 1, r * cell_h + 1, cell_w - 2, cell_h - 2)
+                elif cell_type == ICE:
+                    rect = pygame.Rect(c * CELL_W + 1, r * CELL_H + 1, CELL_W - 2, CELL_H - 2)
                     pygame.draw.rect(screen, (150, 220, 255), rect)
                     pygame.draw.line(screen, WHITE,
-                                     (c * cell_w + 3, r * cell_h + 3),
-                                     (c * cell_w + cell_w - 6, r * cell_h + 3), 1)
-                elif cell_type == 6:  # GRAVITY
-                    rect = pygame.Rect(c * cell_w, r * cell_h, cell_w, cell_h)
+                                     (c * CELL_W + 3, r * CELL_H + 3),
+                                     (c * CELL_W + CELL_W - 6, r * CELL_H + 3), 1)
+                elif cell_type == GRAVITY:
+                    rect = pygame.Rect(c * CELL_W, r * CELL_H, CELL_W, CELL_H)
                     pygame.draw.rect(screen, (40, 0, 60), rect)
-                    cx, cy = c * cell_w + cell_w // 2, r * cell_h + cell_h // 2
+                    cx, cy = c * CELL_W + CELL_W // 2, r * CELL_H + CELL_H // 2
                     pygame.draw.polygon(screen, (138, 43, 226), [
                         (cx, cy + 5), (cx - 5, cy - 5), (cx + 5, cy - 5)
                     ])
-                elif cell_type in (4, 5):  # TELEPORT_A, TELEPORT_B
-                    cx, cy = c * cell_w + cell_w // 2, r * cell_h + cell_h // 2
-                    color = (0, 200, 255) if cell_type == 4 else (255, 100, 0)
-                    pygame.draw.circle(screen, color, (cx, cy), cell_w // 3)
-                    pygame.draw.circle(screen, WHITE, (cx, cy), cell_w // 6)
+                elif cell_type in (TELEPORT_A, TELEPORT_B):
+                    cx, cy = c * CELL_W + CELL_W // 2, r * CELL_H + CELL_H // 2
+                    color = (0, 200, 255) if cell_type == TELEPORT_A else (255, 100, 0)
+                    pygame.draw.circle(screen, color, (cx, cy), CELL_W // 3)
+                    pygame.draw.circle(screen, WHITE, (cx, cy), CELL_W // 6)
 
             # 墙壁
             for wall in walls:

@@ -3,6 +3,7 @@ import math
 import random
 import pygame
 from settings import (
+    WINDOW_WIDTH, WINDOW_HEIGHT, MAZE_ROWS, MAZE_COLS,
     PACMAN_SPEED, PACMAN_RADIUS, GHOST_RADIUS, GHOST_SPEED, CHASE_THRESHOLD,
     DOT_RADIUS, POWER_DOT_RADIUS, GOLDEN_DOT_RADIUS, POWER_MODE_DURATION,
     P1_KEYS, P2_KEYS, PLAYER_COLORS, YELLOW, CYAN, WHITE, RED, GOLD, BLACK,
@@ -197,15 +198,15 @@ class Pacman:
             moving = True
 
         # 检查当前位置的特殊格子
-        cell_w = 800 // 23
-        cell_h = 600 // 17
+        cell_w = WINDOW_WIDTH // MAZE_COLS
+        cell_h = WINDOW_HEIGHT // MAZE_ROWS
         current_cell_col = int(self.x // cell_w)
         current_cell_row = int(self.y // cell_h)
 
         # 冰面滑行
         if mechanic == MECHANIC_ICE and special_cells:
             cell_type = special_cells.get((current_cell_row, current_cell_col), 0)
-            if cell_type == 3:  # ICE constant value
+            if cell_type == 3:  # ICE
                 if moving:
                     self.slide_dx = dx
                     self.slide_dy = dy
@@ -319,8 +320,8 @@ class Pacman:
 
     def get_grid_pos(self):
         """获取当前所在的网格坐标 (row, col)"""
-        cell_w = 800 // 23
-        cell_h = 600 // 17
+        cell_w = WINDOW_WIDTH // MAZE_COLS
+        cell_h = WINDOW_HEIGHT // MAZE_ROWS
         return int(self.y // cell_h), int(self.x // cell_w)
 
 
